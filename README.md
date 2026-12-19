@@ -7,7 +7,7 @@ Integrazione per le schede relè e I/O **Waveshare Modbus RTU** su RS485. Si sce
 
 La conformità alla [Integration Quality Scale](https://contributors.home-assistant.io/core/quality-scale/rules/) di Home Assistant fino al livello **Platinum** è documentata regola per regola in [`quality_scale.yaml`](custom_components/waveshare_modbus_relay/quality_scale.yaml).
 
-**Non ancora collaudata su hardware reale.** La mappa dei registri proviene dal wiki Waveshare (protocollo di sviluppo V3).
+**Collaudata sul campo** su un impianto reale. La mappa dei registri proviene dal wiki Waveshare (protocollo di sviluppo V3): alla prima installazione di un modello conviene verificare uscite, ingressi e modalità prima di collegare carichi critici.
 
 ## Dispositivi supportati
 
