@@ -1,0 +1,6 @@
+pytest-homeassistant-custom-component
+pytest-cov
+mypy
+pymodbus==3.13.1
+pyserial==3.5
+aiomqtt==2.5.1

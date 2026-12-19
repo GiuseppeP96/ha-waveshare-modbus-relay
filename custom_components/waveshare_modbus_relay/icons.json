@@ -1,0 +1,36 @@
+{
+  "entity": {
+    "switch": {
+      "relay": {
+        "default": "mdi:electric-switch",
+        "state": {
+          "on": "mdi:electric-switch-closed"
+        }
+      },
+      "output": {
+        "default": "mdi:toggle-switch-off-outline",
+        "state": {
+          "on": "mdi:toggle-switch"
+        }
+      }
+    },
+    "binary_sensor": {
+      "input": {
+        "default": "mdi:checkbox-blank-circle-outline",
+        "state": {
+          "on": "mdi:checkbox-marked-circle"
+        }
+      }
+    },
+    "select": {
+      "mode": {
+        "default": "mdi:link-variant"
+      }
+    }
+  },
+  "services": {
+    "pulse": {
+      "service": "mdi:timer-outline"
+    }
+  }
+}

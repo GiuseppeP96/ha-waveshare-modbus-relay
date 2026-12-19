@@ -1,0 +1,178 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Waveshare Modbus RTU Relay",
+        "description": "Choose the model and its Modbus address. Outputs and inputs are read once before saving: nothing is written.",
+        "data": {
+          "name": "Name",
+          "model": "Model",
+          "slave": "Modbus address",
+          "transport": "Connection type"
+        },
+        "data_description": {
+          "name": "Name shown in Home Assistant for this board.",
+          "model": "Board model: it decides how many outputs and inputs are created.",
+          "slave": "Address of the board (1-247). The factory default is 1.",
+          "transport": "serial = direct RS485; tcp = Modbus TCP; rtu_tcp = RTU over TCP through a serial converter."
+        }
+      },
+      "reconfigure": {
+        "title": "Reconfigure the board",
+        "data": {
+          "name": "Name",
+          "model": "Model",
+          "slave": "Modbus address",
+          "transport": "Connection type"
+        },
+        "data_description": {
+          "name": "Name shown in Home Assistant for this board.",
+          "model": "Board model: it decides how many outputs and inputs are created.",
+          "slave": "Address of the board (1-247). The factory default is 1.",
+          "transport": "serial = direct RS485; tcp = Modbus TCP; rtu_tcp = RTU over TCP through a serial converter."
+        }
+      },
+      "connection": {
+        "title": "Connection",
+        "data": {
+          "serial_port": "Serial port",
+          "baudrate": "Baud rate",
+          "host": "Host",
+          "port": "TCP port"
+        },
+        "data_description": {
+          "serial_port": "Serial device path, for example /dev/ttyUSB0.",
+          "baudrate": "Must match the board. The factory default is 9600.",
+          "host": "IP address or host name of the converter.",
+          "port": "TCP port of the converter (usually 502 or the port of the serial server)."
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "This board is already configured.",
+      "reconfigure_successful": "The board was reconfigured."
+    },
+    "error": {
+      "cannot_connect": "The board does not answer: check address, port, baud rate and wiring.",
+      "wrong_device": "The device refused the read: check that the selected model matches the hardware."
+    }
+  },
+  "entity": {
+    "switch": {
+      "relay": {
+        "name": "Relay {channel}"
+      },
+      "output": {
+        "name": "Output {channel}"
+      }
+    },
+    "binary_sensor": {
+      "input": {
+        "name": "Input {channel}"
+      }
+    },
+    "select": {
+      "mode": {
+        "name": "Output {channel} mode",
+        "state": {
+          "normal": "Normal (commands only)",
+          "linkage": "Linkage (follows the input)",
+          "toggle": "Toggle (input pulse)",
+          "edge": "Edge (level change)"
+        }
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Options",
+        "menu_options": {
+          "polling": "Polling",
+          "mqtt": "MQTT mirror for a remote Home Assistant"
+        }
+      },
+      "polling": {
+        "title": "Polling",
+        "data": {
+          "interval": "Update interval (seconds)"
+        },
+        "data_description": {
+          "interval": "Seconds between two readings of outputs and inputs. An input that changes and changes back between two readings is not seen."
+        }
+      },
+      "mqtt": {
+        "title": "MQTT mirror",
+        "description": "Publishes the entities of this entry with MQTT discovery and accepts their commands, using its own TLS connection. The local MQTT integration is not used and creates no entities.",
+        "data": {
+          "mqtt_enabled": "Enable the MQTT mirror",
+          "mqtt_host": "Broker host",
+          "mqtt_port": "Broker port",
+          "mqtt_ca": "CA certificate file",
+          "mqtt_cert": "Client certificate file",
+          "mqtt_key": "Client private key file",
+          "mqtt_verify_server": "Verify the broker certificate",
+          "mqtt_username": "Username (optional)",
+          "mqtt_password": "Password (optional)",
+          "mqtt_prefix": "Topic prefix",
+          "mqtt_discovery_prefix": "Discovery prefix"
+        },
+        "data_description": {
+          "mqtt_ca": "Path on the Home Assistant host, for example /config/certs/ca.crt. Leave empty to use the system certificates.",
+          "mqtt_cert": "Path of the client certificate used to log in.",
+          "mqtt_key": "Path of the private key of the client certificate.",
+          "mqtt_prefix": "Base of the state and command topics.",
+          "mqtt_discovery_prefix": "Discovery prefix of the remote Home Assistant (default homeassistant).",
+          "mqtt_verify_server": "Recommended. Turn it off only if the broker certificate is not signed by the CA or not issued for the host name (like reject_unauthorized: false in Zigbee2MQTT). The connection stays encrypted, but a server impersonating the broker would not be detected."
+        }
+      }
+    },
+    "error": {
+      "mqtt_host_required": "Enter the broker host.",
+      "mqtt_file_not_found": "A certificate file was not found on this host.",
+      "mqtt_cert_and_key": "Client certificate and key must be set together.",
+      "mqtt_tls_error": "The certificate files could not be loaded.",
+      "mqtt_refused": "The broker refused the login.",
+      "mqtt_cannot_connect": "The broker is not reachable: check host, port and certificates."
+    }
+  },
+  "exceptions": {
+    "read_failed": {
+      "message": "Reading the board failed: {error}"
+    },
+    "write_failed": {
+      "message": "The command on channel {channel} failed: {error}"
+    },
+    "not_confirmed": {
+      "message": "The board did not confirm the command on channel {channel}."
+    },
+    "output_linked": {
+      "message": "Output {channel} is in linkage mode and follows its input: change the mode to command it."
+    },
+    "pulse_out_of_range": {
+      "message": "The pulse duration must be between 0.1 and 3276.7 seconds."
+    }
+  },
+  "issues": {
+    "not_responding": {
+      "title": "{name} does not respond",
+      "description": "The {model} board at Modbus address {slave} has not answered for several consecutive readings. Check power, RS485 wiring (A/B), baud rate, address and converter. The issue disappears by itself at the next successful reading."
+    },
+    "read_refused": {
+      "title": "{name} refuses the reading",
+      "description": "The device at Modbus address {slave} answers but refuses the {model} registers. Another device may use the same address, or the selected model may be wrong: open the integration, choose Reconfigure and check model and address."
+    }
+  },
+  "services": {
+    "pulse": {
+      "name": "Pulse",
+      "description": "Switches the output on for the given time; the board switches it off by itself. Not available in linkage mode.",
+      "fields": {
+        "duration": {
+          "name": "Duration",
+          "description": "Seconds, 0.1 to 3276.7 in steps of 0.1."
+        }
+      }
+    }
+  }
+}

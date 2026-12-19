@@ -1,0 +1,178 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Waveshare Modbus RTU Relay",
+        "description": "Scegli il modello e il suo indirizzo Modbus. Prima di salvare uscite e ingressi vengono letti una volta: non viene scritto nulla.",
+        "data": {
+          "name": "Nome",
+          "model": "Modello",
+          "slave": "Indirizzo Modbus",
+          "transport": "Tipo di connessione"
+        },
+        "data_description": {
+          "name": "Nome mostrato in Home Assistant per questa scheda.",
+          "model": "Modello della scheda: determina quante uscite e ingressi vengono creati.",
+          "slave": "Indirizzo della scheda (1-247). Il valore di fabbrica è 1.",
+          "transport": "serial = RS485 diretto; tcp = Modbus TCP; rtu_tcp = RTU su TCP tramite convertitore seriale."
+        }
+      },
+      "reconfigure": {
+        "title": "Riconfigura la scheda",
+        "data": {
+          "name": "Nome",
+          "model": "Modello",
+          "slave": "Indirizzo Modbus",
+          "transport": "Tipo di connessione"
+        },
+        "data_description": {
+          "name": "Nome mostrato in Home Assistant per questa scheda.",
+          "model": "Modello della scheda: determina quante uscite e ingressi vengono creati.",
+          "slave": "Indirizzo della scheda (1-247). Il valore di fabbrica è 1.",
+          "transport": "serial = RS485 diretto; tcp = Modbus TCP; rtu_tcp = RTU su TCP tramite convertitore seriale."
+        }
+      },
+      "connection": {
+        "title": "Connessione",
+        "data": {
+          "serial_port": "Porta seriale",
+          "baudrate": "Velocità seriale",
+          "host": "Host",
+          "port": "Porta TCP"
+        },
+        "data_description": {
+          "serial_port": "Percorso del dispositivo seriale, ad esempio /dev/ttyUSB0.",
+          "baudrate": "Deve coincidere con la scheda. Il valore di fabbrica è 9600.",
+          "host": "Indirizzo IP o nome host del convertitore.",
+          "port": "Porta TCP del convertitore (di solito 502 o la porta del server seriale)."
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "Questa scheda è già configurata.",
+      "reconfigure_successful": "La scheda è stata riconfigurata."
+    },
+    "error": {
+      "cannot_connect": "La scheda non risponde: verifica indirizzo, porta, velocità e cablaggio.",
+      "wrong_device": "Il dispositivo ha rifiutato la lettura: verifica che il modello scelto corrisponda all'hardware."
+    }
+  },
+  "entity": {
+    "switch": {
+      "relay": {
+        "name": "Relè {channel}"
+      },
+      "output": {
+        "name": "Uscita {channel}"
+      }
+    },
+    "binary_sensor": {
+      "input": {
+        "name": "Ingresso {channel}"
+      }
+    },
+    "select": {
+      "mode": {
+        "name": "Modalità uscita {channel}",
+        "state": {
+          "normal": "Normale (solo comandi)",
+          "linkage": "Collegata (segue l'ingresso)",
+          "toggle": "Toggle (impulso sull'ingresso)",
+          "edge": "Fronte (cambio di livello)"
+        }
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Opzioni",
+        "menu_options": {
+          "polling": "Polling",
+          "mqtt": "Mirror MQTT per un Home Assistant remoto"
+        }
+      },
+      "polling": {
+        "title": "Polling",
+        "data": {
+          "interval": "Intervallo di aggiornamento (secondi)"
+        },
+        "data_description": {
+          "interval": "Secondi tra due letture di uscite e ingressi. Un ingresso che cambia e torna indietro tra due letture non viene visto."
+        }
+      },
+      "mqtt": {
+        "title": "Mirror MQTT",
+        "description": "Pubblica le entità di questa voce con la discovery MQTT e accetta i relativi comandi, con una connessione TLS propria. L'integrazione MQTT locale non viene usata e non crea entità.",
+        "data": {
+          "mqtt_enabled": "Abilita il mirror MQTT",
+          "mqtt_host": "Host del broker",
+          "mqtt_port": "Porta del broker",
+          "mqtt_ca": "File del certificato CA",
+          "mqtt_cert": "File del certificato client",
+          "mqtt_key": "File della chiave privata client",
+          "mqtt_verify_server": "Verifica il certificato del broker",
+          "mqtt_username": "Utente (facoltativo)",
+          "mqtt_password": "Password (facoltativa)",
+          "mqtt_prefix": "Prefisso dei topic",
+          "mqtt_discovery_prefix": "Prefisso di discovery"
+        },
+        "data_description": {
+          "mqtt_ca": "Percorso sull'host di Home Assistant, ad esempio /config/certs/ca.crt. Se vuoto usa i certificati di sistema.",
+          "mqtt_cert": "Percorso del certificato client usato per l'accesso.",
+          "mqtt_key": "Percorso della chiave privata del certificato client.",
+          "mqtt_prefix": "Base dei topic di stato e di comando.",
+          "mqtt_discovery_prefix": "Prefisso di discovery dell'Home Assistant remoto (predefinito homeassistant).",
+          "mqtt_verify_server": "Consigliato. Disattivalo solo se il certificato del broker non è firmato dalla CA o non è emesso per il nome host (come reject_unauthorized: false in Zigbee2MQTT). La connessione resta cifrata, ma un server che si spaccia per il broker non verrebbe riconosciuto."
+        }
+      }
+    },
+    "error": {
+      "mqtt_host_required": "Inserisci l'host del broker.",
+      "mqtt_file_not_found": "Un file di certificato non è stato trovato su questo host.",
+      "mqtt_cert_and_key": "Certificato e chiave client vanno indicati insieme.",
+      "mqtt_tls_error": "Impossibile caricare i file dei certificati.",
+      "mqtt_refused": "Il broker ha rifiutato l'accesso.",
+      "mqtt_cannot_connect": "Il broker non è raggiungibile: verifica host, porta e certificati."
+    }
+  },
+  "exceptions": {
+    "read_failed": {
+      "message": "Lettura della scheda non riuscita: {error}"
+    },
+    "write_failed": {
+      "message": "Comando sul canale {channel} non riuscito: {error}"
+    },
+    "not_confirmed": {
+      "message": "La scheda non ha confermato il comando sul canale {channel}."
+    },
+    "output_linked": {
+      "message": "L'uscita {channel} è in modalità collegata e segue il suo ingresso: cambia la modalità per comandarla."
+    },
+    "pulse_out_of_range": {
+      "message": "La durata dell'impulso deve essere tra 0,1 e 3276,7 secondi."
+    }
+  },
+  "issues": {
+    "not_responding": {
+      "title": "{name} non risponde",
+      "description": "La scheda {model} all'indirizzo Modbus {slave} non risponde da diverse letture consecutive. Controlla alimentazione, cablaggio RS485 (A/B), velocità, indirizzo e convertitore. La segnalazione sparisce da sola alla prima lettura riuscita."
+    },
+    "read_refused": {
+      "title": "{name} rifiuta la lettura",
+      "description": "Il dispositivo all'indirizzo Modbus {slave} risponde ma rifiuta i registri del modello {model}. Un altro dispositivo potrebbe usare lo stesso indirizzo, oppure il modello scelto è errato: apri l'integrazione, scegli Riconfigura e verifica modello e indirizzo."
+    }
+  },
+  "services": {
+    "pulse": {
+      "name": "Impulso",
+      "description": "Accende l'uscita per la durata indicata; la scheda la spegne da sola. Non disponibile in modalità collegata.",
+      "fields": {
+        "duration": {
+          "name": "Durata",
+          "description": "Secondi, da 0,1 a 3276,7 a passi di 0,1."
+        }
+      }
+    }
+  }
+}
