@@ -49,6 +49,9 @@ class FakeModbus:
         self.mode = "ok"  # ok | refuse | down | raise | none | short
         self.refuse_settings = False
         self.ignore_writes = False
+        # Reads that still return the old coil state after a write (slow relay).
+        self.lag_reads = 0
+        self._pending: tuple[int, bool, int] | None = None
         self.pulses: list[tuple[int, int]] = []
         self._connected = False
         self.calls: list[tuple[str, int, int]] = []
@@ -79,6 +82,13 @@ class FakeModbus:
 
     async def read_coils(self, address: int, *, count: int, device_id: int) -> Response | None:
         self.calls.append(("coils", address, count))
+        if self._pending is not None:
+            coil, value, left = self._pending
+            if left <= 0:
+                self.coils[coil] = value
+                self._pending = None
+            else:
+                self._pending = (coil, value, left - 1)
         if self.mode != "ok":
             return self._fail() if self.mode != "short" else Response(bits=self.coils[: count - 1])
         return Response(bits=list(self.coils[:count]))
@@ -105,7 +115,10 @@ class FakeModbus:
             return self._fail()
         linked = self.holding.get(0x1000 + address) == 1
         if not self.ignore_writes and not linked:
-            self.coils[address] = value
+            if self.lag_reads:
+                self._pending = (address, value, self.lag_reads)
+            else:
+                self.coils[address] = value
         return Response(bits=[value])
 
     async def write_register(self, address: int, value: int, *, device_id: int) -> Response | None:
@@ -131,6 +144,7 @@ class FakeModbus:
 def modbus() -> Generator[FakeModbus]:
     fake = FakeModbus()
     with (
+        patch("custom_components.waveshare_modbus_relay.coordinator.CONFIRM_DELAYS", (0, 0, 0, 0, 0)),
         patch("custom_components.waveshare_modbus_relay.bus.AsyncModbusTcpClient", return_value=fake),
         patch("custom_components.waveshare_modbus_relay.bus.AsyncModbusSerialClient", return_value=fake),
     ):

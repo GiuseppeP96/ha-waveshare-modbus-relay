@@ -1,6 +1,7 @@
 """Coordinator: outputs and inputs every cycle, control modes and firmware now and then."""
 from __future__ import annotations
 
+import asyncio
 from dataclasses import dataclass, field
 from datetime import timedelta
 import logging
@@ -34,6 +35,9 @@ from .models import (
 )
 
 _LOGGER = logging.getLogger(__name__)
+
+# Seconds to wait before each read-back of a command (about 1 s in total).
+CONFIRM_DELAYS = (0.05, 0.1, 0.2, 0.3, 0.4)
 
 type BoardConfigEntry = ConfigEntry[BoardCoordinator]
 
@@ -145,11 +149,19 @@ class BoardCoordinator(DataUpdateCoordinator[BoardState]):
             raise self._error("output_linked", channel)
 
     async def _async_confirm_output(self, channel: int, expected: bool | None) -> None:
-        """Read the outputs back and publish them; check the channel if `expected` is set."""
-        try:
-            state = await self.async_read_state()
-        except BusError as err:
-            raise self._error("write_failed", channel, err) from err
+        """Read the outputs back and publish them; check the channel if `expected` is set.
+
+        The board acknowledges the write at once but reports the new coil state
+        only after the relay has switched, so the read-back is retried a few times.
+        """
+        for delay in CONFIRM_DELAYS:
+            await asyncio.sleep(delay)
+            try:
+                state = await self.async_read_state()
+            except BusError as err:
+                raise self._error("write_failed", channel, err) from err
+            if expected is None or state.outputs[channel - 1] is expected:
+                break
         self.async_set_updated_data(state)
         if expected is not None and state.outputs[channel - 1] is not expected:
             raise self._error("not_confirmed", channel)

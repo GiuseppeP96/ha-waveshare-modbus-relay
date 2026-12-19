@@ -97,9 +97,19 @@ async def test_switch_commands_are_read_back(hass: HomeAssistant, modbus: FakeMo
     await _call(hass, "switch", "turn_off", RELAY)
     assert not modbus.coils[0] and hass.states.get(RELAY).state == "off"
 
+    # The board reports the new state only after a few reads: no error.
+    modbus.lag_reads = 3
+    await _call(hass, "switch", "turn_on", RELAY)
+    assert hass.states.get(RELAY).state == "on"
+    # Still old after every read-back: reported.
+    modbus.lag_reads = 10
+    with pytest.raises(HomeAssistantError) as err:
+        await _call(hass, "switch", "turn_off", RELAY)
+    assert err.value.translation_key == "not_confirmed"
+    modbus.lag_reads = 0
     modbus.ignore_writes = True
     with pytest.raises(HomeAssistantError) as err:
-        await _call(hass, "switch", "turn_on", RELAY)
+        await _call(hass, "switch", "turn_off", RELAY)
     assert err.value.translation_key == "not_confirmed"
     modbus.ignore_writes = False
     modbus.mode = "raise"
