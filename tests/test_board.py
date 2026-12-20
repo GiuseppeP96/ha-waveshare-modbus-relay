@@ -304,3 +304,21 @@ async def test_cancelled_request_discards_client(modbus: FakeModbus) -> None:
     with pytest.raises(asyncio.CancelledError):
         await task
     assert bus.line.client is None
+
+
+def test_apply_timeout() -> None:
+    from custom_components.waveshare_modbus_relay.modbus_line import apply_timeout
+
+    class Params:
+        timeout_connect = 1.0
+
+    class Ctx:
+        comm_params = Params()
+
+    class Client:
+        ctx = Ctx()
+
+    client = Client()
+    apply_timeout(client, 3.0)
+    assert client.ctx.comm_params.timeout_connect == 3.0
+    apply_timeout(object(), 3.0)  # clients without those attributes are left alone

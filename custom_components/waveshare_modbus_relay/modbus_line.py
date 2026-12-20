@@ -62,6 +62,19 @@ class ModbusLine:
             _LOGGER.debug("Error closing Modbus client", exc_info=True)
 
 
+def apply_timeout(client: Any, timeout: float) -> None:
+    """Use `timeout` seconds for the next request on a shared client.
+
+    The client is created by the first entry that opens the line, with that
+    integration's timeout. pymodbus reads the timeout at every request, so an
+    integration needing a different one sets it right before its request, while
+    holding the line lock. Clients without these attributes (tests) are left alone.
+    """
+    params = getattr(getattr(client, "ctx", None), "comm_params", None)
+    if params is not None and hasattr(params, "timeout_connect"):
+        params.timeout_connect = timeout
+
+
 def acquire_line(
     hass: Any, owner: str, data: Mapping[str, Any], factory: Callable[[], Any]
 ) -> ModbusLine:
