@@ -115,7 +115,8 @@
           "mqtt_username": "Utente (facoltativo)",
           "mqtt_password": "Password (facoltativa)",
           "mqtt_prefix": "Prefisso dei topic",
-          "mqtt_discovery_prefix": "Prefisso di discovery"
+          "mqtt_discovery_prefix": "Prefisso di discovery",
+          "mqtt_diagnostics": "Replica le entità di diagnostica"
         },
         "data_description": {
           "mqtt_ca": "Percorso sull'host di Home Assistant, ad esempio /config/certs/ca.crt. Se vuoto usa i certificati di sistema.",
@@ -123,7 +124,8 @@
           "mqtt_key": "Percorso della chiave privata del certificato client.",
           "mqtt_prefix": "Base dei topic di stato e di comando.",
           "mqtt_discovery_prefix": "Prefisso di discovery dell'Home Assistant remoto (predefinito homeassistant).",
-          "mqtt_verify_server": "Consigliato. Disattivalo solo se il certificato del broker non è firmato dalla CA o non è emesso per il nome host (come reject_unauthorized: false in Zigbee2MQTT). La connessione resta cifrata, ma un server che si spaccia per il broker non verrebbe riconosciuto."
+          "mqtt_verify_server": "Consigliato. Disattivalo solo se il certificato del broker non è firmato dalla CA o non è emesso per il nome host (come reject_unauthorized: false in Zigbee2MQTT). La connessione resta cifrata, ma un server che si spaccia per il broker non verrebbe riconosciuto.",
+          "mqtt_diagnostics": "Disattivato: le entità della categoria diagnostica (allarmi, codici, fattori di potenza…) restano locali, e quelle già pubblicate vengono rimosse dal broker."
         }
       }
     },

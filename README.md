@@ -134,6 +134,7 @@ Da Opzioni → «Mirror MQTT» l'integrazione pubblica le proprie entità su un 
 - Relè, uscite e ingressi vengono replicati; i relè si comandano anche dal cloud.
 - Le **modalità di controllo non vengono replicate** e i comandi per esse dal broker sono ignorati: si cambiano solo in locale.
 - L'azione «impulso» non è disponibile dal cloud.
+- Le entità di diagnostica vengono replicate solo attivando «Replica le entità di diagnostica» nelle opzioni MQTT (questa integrazione per ora non ne ha).
 
 ## Limitazioni note
 

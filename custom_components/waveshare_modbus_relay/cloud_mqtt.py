@@ -29,6 +29,7 @@ import probatio as vol
 from homeassistant.config_entries import ConfigEntry, ConfigFlowResult, OptionsFlowWithReload
 from homeassistant.const import EVENT_STATE_CHANGED, STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import Event, HomeAssistant, callback
+from homeassistant.const import EntityCategory
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.json import json_dumps
@@ -52,6 +53,7 @@ OPT_USERNAME = "mqtt_username"
 OPT_PASSWORD = "mqtt_password"
 OPT_PREFIX = "mqtt_prefix"
 OPT_DISCOVERY = "mqtt_discovery_prefix"
+OPT_DIAGNOSTICS = "mqtt_diagnostics"
 
 DEFAULT_PORT = 8883
 DEFAULT_PREFIX = "ha_bridge"
@@ -79,6 +81,12 @@ class MqttSettings:
     password: str = ""
     prefix: str = DEFAULT_PREFIX
     discovery_prefix: str = DEFAULT_DISCOVERY
+    diagnostics: bool = False  # replicate entities of the diagnostic category
+
+    @property
+    def place(self) -> tuple[str, int, str, str]:
+        """Where the entities live: changing it moves them, so the old place is cleaned."""
+        return (self.host.lower(), self.port, self.prefix, self.discovery_prefix)
 
 
 def settings_from_options(options: Mapping[str, Any]) -> MqttSettings | None:
@@ -97,6 +105,7 @@ def settings_from_options(options: Mapping[str, Any]) -> MqttSettings | None:
         prefix=str(options.get(OPT_PREFIX, DEFAULT_PREFIX)).strip("/") or DEFAULT_PREFIX,
         discovery_prefix=str(options.get(OPT_DISCOVERY, DEFAULT_DISCOVERY)).strip("/")
         or DEFAULT_DISCOVERY,
+        diagnostics=bool(options.get(OPT_DIAGNOSTICS, False)),
     )
 
 
@@ -118,6 +127,7 @@ def mqtt_schema(defaults: Mapping[str, Any]) -> vol.Schema:
         vol.Optional(OPT_PASSWORD, default=defaults.get(OPT_PASSWORD, "")): password,
         vol.Optional(OPT_PREFIX, default=defaults.get(OPT_PREFIX, DEFAULT_PREFIX)): text,
         vol.Optional(OPT_DISCOVERY, default=defaults.get(OPT_DISCOVERY, DEFAULT_DISCOVERY)): text,
+        vol.Optional(OPT_DIAGNOSTICS, default=defaults.get(OPT_DIAGNOSTICS, False)): bool,
     })
 
 
@@ -152,8 +162,11 @@ class MqttOptionsFlow(OptionsFlowWithReload):
                 errors["base"] = error
             else:
                 old = settings_from_options(self.config_entry.options)
-                if old is not None and old != settings_from_options(user_input):
+                new = settings_from_options(user_input)
+                if old is not None and (new is None or new.place != old.place):
                     # Disabled, or moved to another broker/prefix: clean up the old place.
+                    # Other changes (login, certificates, diagnostics) keep the remote
+                    # entities; diagnostics turned off are withdrawn at the next connection.
                     await async_withdraw(
                         self.hass, self.config_entry.entry_id, self.config_entry.domain, old
                     )
@@ -433,13 +446,15 @@ class EntityMirror:
     # --- registry helpers ------------------------------------------------------
 
     def _mirrored(self, entry: er.RegistryEntry | None) -> bool:
-        """Only enabled entities of this config entry, of a supported domain, not excluded."""
+        """Enabled entities of this config entry, of a supported domain, not excluded;
+        diagnostic entities only when the entry asks for them."""
         return (
             entry is not None
             and entry.config_entry_id == self.entry.entry_id
             and entry.domain in MIRRORED_DOMAINS
             and entry.disabled_by is None
             and entry.translation_key not in self.excluded
+            and (self.settings.diagnostics or entry.entity_category is not EntityCategory.DIAGNOSTIC)
         )
 
     def _entries(self) -> list[er.RegistryEntry]:

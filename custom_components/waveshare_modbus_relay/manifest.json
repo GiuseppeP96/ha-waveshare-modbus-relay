@@ -20,5 +20,5 @@
     "aiomqtt>=2.5.1",
     "pymodbus>=3.13.1"
   ],
-  "version": "0.1.0"
+  "version": "0.2.0"
 }

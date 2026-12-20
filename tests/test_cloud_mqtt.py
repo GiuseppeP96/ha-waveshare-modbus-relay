@@ -296,3 +296,39 @@ async def test_changes_while_stopped_are_cleaned_at_start(hass: HomeAssistant, m
     assert f"{_base(entry)}/{reg.id}/state" not in broker.retained
     assert not broker.config("board_input_2") and broker.config("binary_sensor_allarme")
     assert len(broker.config("/binary_sensor/")) == 7
+
+
+async def test_diagnostic_entities_follow_the_option(hass: HomeAssistant, modbus: FakeModbus, broker: Broker) -> None:
+    entry = await _setup(hass)
+    diag = await _add(hass, entry, "binary_sensor", "alarm", "on", entity_category=EntityCategory.DIAGNOSTIC)
+    topic = f"homeassistant/binary_sensor/ha_bridge_{diag.entity_id.replace('.', '_')}/config"
+    assert topic not in broker.retained  # off by default
+    await broker.send(f"{_base(entry)}/{diag.id}/set/power", b"ON")  # not mirrored: ignored
+    await settle(hass)
+
+    async def set_options(**changes: Any) -> None:
+        result = await hass.config_entries.options.async_init(entry.entry_id)
+        result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "mqtt"})
+        done = await hass.config_entries.options.async_configure(
+            result["flow_id"], {**MQTT_OPTIONS, "mqtt_ca": "", "mqtt_cert": "", **changes}
+        )
+        assert done["type"].name == "CREATE_ENTRY"
+        await settle(hass)
+
+    await set_options(mqtt_diagnostics=True)
+    assert topic in broker.retained
+    others = {t for t in broker.retained if t.endswith("/config")} - {topic}
+    published_before = len(broker.published)
+
+    # Turning it off removes only the diagnostic entities; the others stay in place.
+    await set_options(mqtt_diagnostics=False)
+    assert topic not in broker.retained
+    assert others <= set(broker.retained)
+    cleared = {t for t, p, r in broker.published[published_before:] if r and p in (b"", "")}
+    assert not cleared & others
+
+    # Changing the login does not withdraw and recreate the remote entities.
+    published_before = len(broker.published)
+    await set_options(mqtt_username="someone")
+    cleared = {t for t, p, r in broker.published[published_before:] if r and p in (b"", "")}
+    assert not cleared & others

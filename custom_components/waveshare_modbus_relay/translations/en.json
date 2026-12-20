@@ -115,7 +115,8 @@
           "mqtt_username": "Username (optional)",
           "mqtt_password": "Password (optional)",
           "mqtt_prefix": "Topic prefix",
-          "mqtt_discovery_prefix": "Discovery prefix"
+          "mqtt_discovery_prefix": "Discovery prefix",
+          "mqtt_diagnostics": "Replicate diagnostic entities"
         },
         "data_description": {
           "mqtt_ca": "Path on the Home Assistant host, for example /config/certs/ca.crt. Leave empty to use the system certificates.",
@@ -123,7 +124,8 @@
           "mqtt_key": "Path of the private key of the client certificate.",
           "mqtt_prefix": "Base of the state and command topics.",
           "mqtt_discovery_prefix": "Discovery prefix of the remote Home Assistant (default homeassistant).",
-          "mqtt_verify_server": "Recommended. Turn it off only if the broker certificate is not signed by the CA or not issued for the host name (like reject_unauthorized: false in Zigbee2MQTT). The connection stays encrypted, but a server impersonating the broker would not be detected."
+          "mqtt_verify_server": "Recommended. Turn it off only if the broker certificate is not signed by the CA or not issued for the host name (like reject_unauthorized: false in Zigbee2MQTT). The connection stays encrypted, but a server impersonating the broker would not be detected.",
+          "mqtt_diagnostics": "Off: entities of the diagnostic category (alarms, codes, power factors…) stay local, and those already published are removed from the broker."
         }
       }
     },
