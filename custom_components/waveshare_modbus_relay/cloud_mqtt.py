@@ -32,6 +32,7 @@ from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.const import EntityCategory
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.icon import async_get_icons
 from homeassistant.helpers.json import json_dumps
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.selector import (
@@ -405,12 +406,18 @@ class EntityMirror:
         self._published: dict[str, str] = {}
         self._announced: dict[str, str] = {}  # registry id -> discovery topic
         self._with_state: set[str] = set()  # announced after the entity had a state
+        self._icons: dict[str, Any] = {}  # icons.json of the integration: platform -> key -> icons
+        self._icon_sent: dict[str, str | None] = {}  # registry id -> icon in the last announcement
         self._unsub: list[Callable[[], None]] = []
 
     # --- lifecycle -------------------------------------------------------------
 
     async def async_start(self) -> None:
         self._topics = set((await self._store.async_load() or {}).get("topics", []))
+        # Icons declared by translation key live in icons.json and never appear in the
+        # state, so the remote side would show the generic icon of the domain.
+        icons = await async_get_icons(self.hass, "entity", integrations=[self.entry.domain])
+        self._icons = icons.get(self.entry.domain) or {}
         self.hass.data.setdefault(MIRRORS_KEY, {})[self.entry.entry_id] = self
         self._unsub.append(self.hass.bus.async_listen(EVENT_STATE_CHANGED, self._state_changed))
         self._unsub.append(
@@ -487,6 +494,7 @@ class EntityMirror:
         self._published.clear()
         self._announced.clear()
         self._with_state.clear()
+        self._icon_sent.clear()
         for entry in self._entries():
             self._announce(entry)
             self._publish_state(entry)
@@ -546,6 +554,9 @@ class EntityMirror:
             config["device"] = device
         if entry.entity_category is not None:
             config["entity_category"] = entry.entity_category.value
+        icon = self._icon(entry)
+        if icon:
+            config["icon"] = icon
         device_class = entry.device_class or entry.original_device_class
         value = "{{ value_json.state }}"
         if entry.domain == "sensor":
@@ -607,10 +618,30 @@ class EntityMirror:
         if previous is not None and previous != topic:
             self.link.publish(previous, "", retain=True)  # the entity was renamed
         self._announced[entry.id] = topic
+        self._icon_sent[entry.id] = icon
         self._remember(topic, state_topic, self._topic(entry.id, "availability"))
         if state is not None:
             self._with_state.add(entry.id)
         self.link.publish(topic, json.dumps(config), retain=True)
+
+    def _icon(self, entry: er.RegistryEntry) -> str | None:
+        """The icon the local UI shows: the user's choice, the entity's own, or icons.json.
+
+        MQTT discovery has a single static icon, so an icon that depends on the state
+        (icons.json "state") is announced again when it changes.
+        """
+        if entry.icon:
+            return entry.icon
+        state = self.hass.states.get(entry.entity_id)
+        if state is not None and isinstance(icon := state.attributes.get("icon"), str):
+            return icon
+        if entry.original_icon:
+            return entry.original_icon
+        spec = self._icons.get(entry.domain, {}).get(entry.translation_key or "", {})
+        if state is not None and (icon := spec.get("state", {}).get(state.state)):
+            return str(icon)
+        default = spec.get("default")
+        return str(default) if default else None
 
     def _state_payload(self, entry: er.RegistryEntry) -> tuple[str, str]:
         """Return the JSON state payload and the entity availability."""
@@ -639,8 +670,9 @@ class EntityMirror:
             return
         entry = er.async_get(self.hass).async_get(entity_id)
         if entry is not None and self._mirrored(entry):
-            if entry.id not in self._with_state:
-                self._announce(entry)  # capabilities are complete only once a state exists
+            if entry.id not in self._with_state or self._icon(entry) != self._icon_sent.get(entry.id):
+                # Capabilities are complete only once a state exists; some icons follow the state.
+                self._announce(entry)
             self._publish_state(entry)
 
     @callback
@@ -682,6 +714,7 @@ class EntityMirror:
                 self.link.publish(self._topic(reg_id, "state"), "", retain=True)
                 self.link.publish(self._topic(reg_id, "availability"), "", retain=True)
                 del self._announced[reg_id]
+                self._icon_sent.pop(reg_id, None)
                 self._with_state.discard(reg_id)
                 self._published.pop(reg_id, None)
 

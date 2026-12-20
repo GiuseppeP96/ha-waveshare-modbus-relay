@@ -332,3 +332,26 @@ async def test_diagnostic_entities_follow_the_option(hass: HomeAssistant, modbus
     await set_options(mqtt_username="someone")
     cleared = {t for t, p, r in broker.published[published_before:] if r and p in (b"", "")}
     assert not cleared & others
+
+
+async def test_icons_are_announced(hass: HomeAssistant, modbus: FakeModbus, broker: Broker, monkeypatch: Any) -> None:
+    """icons.json icons never reach the state: the mirror announces them itself."""
+    async def icons(hass: HomeAssistant, category: str, integrations: Any = None) -> dict[str, Any]:
+        return {DOMAIN: {"switch": {"keyed": {"default": "mdi:leaf", "state": {"on": "mdi:leaf-circle"}}}}}
+
+    monkeypatch.setattr(f"custom_components.{DOMAIN}.cloud_mqtt.async_get_icons", icons)
+    entry = await _setup(hass)
+    keyed = await _add(hass, entry, "switch", "keyed", "off", translation_key="keyed")
+    assert _config(broker, keyed.entity_id)["icon"] == "mdi:leaf"
+    hass.states.async_set(keyed.entity_id, "on")
+    await settle(hass)
+    assert _config(broker, keyed.entity_id)["icon"] == "mdi:leaf-circle"  # follows the state
+    own = await _add(hass, entry, "sensor", "own", "1", {"icon": "mdi:fan"})
+    assert _config(broker, own.entity_id)["icon"] == "mdi:fan"
+    original = await _add(hass, entry, "sensor", "original", "1", original_icon="mdi:valve")
+    assert _config(broker, original.entity_id)["icon"] == "mdi:valve"
+    er.async_get(hass).async_update_entity(original.entity_id, icon="mdi:star")  # the user's choice wins
+    await settle(hass)
+    assert _config(broker, original.entity_id)["icon"] == "mdi:star"
+    plain = await _add(hass, entry, "sensor", "plain", "1")
+    assert "icon" not in _config(broker, plain.entity_id)
