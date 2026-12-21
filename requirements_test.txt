@@ -4,3 +4,5 @@ mypy
 pymodbus==3.13.1
 pyserial==3.5
 aiomqtt==2.5.1
+# habluetooth 10 removed util.recover_adapter, still patched by the test fixtures
+habluetooth<10
