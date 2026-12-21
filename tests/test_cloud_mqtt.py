@@ -108,6 +108,7 @@ async def test_other_domains_and_commands(hass: HomeAssistant, modbus: FakeModbu
     climate = await _add(hass, entry, "climate", "ac", "cool", {
         "hvac_modes": ["off", "cool"], "fan_modes": ["low", "high"], "min_temp": 16, "max_temp": 30,
         "target_temp_step": 0.5, "temperature": 22, "current_temperature": 24, "hvac_action": "cooling",
+        "preset_modes": ["none", "eco"], "preset_mode": "none",
     }, device_id=child.id)
     switch = await _add(hass, entry, "switch", "lock", "off", entity_category=EntityCategory.CONFIG)
     number = await _add(hass, entry, "number", "limit", "50", {"min": 30, "max": 100, "step": 1, "unit_of_measurement": "%"})
@@ -118,6 +119,7 @@ async def test_other_domains_and_commands(hass: HomeAssistant, modbus: FakeModbu
 
     config = _config(broker, climate.entity_id)
     assert config["modes"] == ["off", "cool"] and config["fan_modes"] == ["low", "high"]
+    assert config["preset_modes"] == ["eco"] and config["preset_mode_command_topic"].endswith("/set/preset_mode")
     assert config["temp_step"] == 0.5 and config["device"]["via_device"].endswith("_parent")
     assert config["device"]["model"] == "Indoor"
     assert _state(broker, entry, climate.id)["attrs"]["temperature"] == 22
@@ -132,7 +134,7 @@ async def test_other_domains_and_commands(hass: HomeAssistant, modbus: FakeModbu
     mocks = {
         (domain, service): async_mock_service(hass, domain, service)
         for domain, service in (
-            ("climate", "set_temperature"), ("climate", "set_hvac_mode"), ("climate", "set_fan_mode"),
+            ("climate", "set_temperature"), ("climate", "set_hvac_mode"), ("climate", "set_fan_mode"), ("climate", "set_preset_mode"),
             ("switch", "turn_on"), ("switch", "turn_off"), ("number", "set_value"),
             ("select", "select_option"), ("button", "press"),
         )
@@ -145,6 +147,7 @@ async def test_other_domains_and_commands(hass: HomeAssistant, modbus: FakeModbu
     await send(climate, "temperature", "21.5")
     await send(climate, "hvac_mode", "off")
     await send(climate, "fan_mode", "high")
+    await send(climate, "preset_mode", "eco")
     await send(switch, "power", "ON")
     await send(switch, "power", "OFF")
     await send(number, "value", "40")
@@ -165,6 +168,7 @@ async def test_other_domains_and_commands(hass: HomeAssistant, modbus: FakeModbu
     assert [c.data["temperature"] for c in count("climate", "set_temperature")] == [21.5, 23.0]
     assert count("climate", "set_hvac_mode")[0].data["hvac_mode"] == "off"
     assert count("climate", "set_fan_mode")[0].data["fan_mode"] == "high"
+    assert count("climate", "set_preset_mode")[0].data["preset_mode"] == "eco"
     assert len(count("switch", "turn_on")) == 1 and len(count("switch", "turn_off")) == 1
     assert [c.data["value"] for c in count("number", "set_value")] == [40.0]
     assert count("select", "select_option")[0].data["option"] == "b"

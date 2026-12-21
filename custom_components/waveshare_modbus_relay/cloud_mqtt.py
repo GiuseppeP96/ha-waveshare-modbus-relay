@@ -611,6 +611,14 @@ class EntityMirror:
                     fan_mode_state_template="{{ value_json.attrs.fan_mode }}",
                     fan_mode_command_topic=set_topic("fan_mode"),
                 )
+            # MQTT climate lists presets without "none", which it implies.
+            if presets := [p for p in caps.get("preset_modes") or [] if p != "none"]:
+                config.update(
+                    preset_modes=presets,
+                    preset_mode_state_topic=state_topic,
+                    preset_mode_value_template="{{ value_json.attrs.preset_mode }}",
+                    preset_mode_command_topic=set_topic("preset_mode"),
+                )
             config.update(action_topic=state_topic, action_template="{{ value_json.attrs.hvac_action }}")
         else:  # pragma: no cover - guarded by MIRRORED_DOMAINS
             return
@@ -752,6 +760,8 @@ class EntityMirror:
                     call = ("climate", "set_hvac_mode", {**entity, "hvac_mode": payload})
                 case ("climate", "fan_mode"):
                     call = ("climate", "set_fan_mode", {**entity, "fan_mode": payload})
+                case ("climate", "preset_mode"):
+                    call = ("climate", "set_preset_mode", {**entity, "preset_mode": payload})
         except ValueError:
             call = None
         if call is None:
