@@ -5,6 +5,7 @@ import asyncio
 import json
 import ssl
 from typing import Any
+from unittest.mock import patch
 
 from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.exceptions import HomeAssistantError
@@ -359,3 +360,48 @@ async def test_icons_are_announced(hass: HomeAssistant, modbus: FakeModbus, brok
     assert _config(broker, original.entity_id)["icon"] == "mdi:star"
     plain = await _add(hass, entry, "sensor", "plain", "1")
     assert "icon" not in _config(broker, plain.entity_id)
+
+
+async def test_a_publish_that_times_out_restarts_the_session(hass: HomeAssistant, modbus: FakeModbus, broker: Broker, caplog: Any) -> None:
+    """A lost acknowledgement must not leave a connection that looks alive and sends nothing."""
+    entry = await _setup(hass)
+    sensor = await _add(hass, entry, "sensor", "late", "1")
+    first = broker.last
+    assert _state(broker, entry, sensor.id)["state"] == "1"
+    broker.fail_publishes = 1
+    hass.states.async_set(sensor.entity_id, "2")
+    for _ in range(100):
+        await asyncio.sleep(0.02)
+        await settle(hass)
+        if broker.last is not first and broker.last.open:
+            break
+    assert broker.last is not first and "Operation timed out" in caplog.text
+    assert _state(broker, entry, sensor.id)["state"] == "2"  # the resync republished it
+    hass.states.async_set(sensor.entity_id, "3")
+    await settle(hass)
+    assert _state(broker, entry, sensor.id)["state"] == "3"
+
+
+async def test_unexpected_error_does_not_stop_the_mirror(hass: HomeAssistant, modbus: FakeModbus, broker: Broker, caplog: Any) -> None:
+    entry = await _setup(hass)
+    first = broker.last
+    link = hass.data[cloud_mqtt.MIRRORS_KEY][entry.entry_id].link
+    original = link._on_connected
+    calls: list[int] = []
+
+    def flaky() -> None:
+        calls.append(1)
+        if len(calls) == 1:
+            raise RuntimeError("boom")
+        assert original is not None
+        original()
+
+    link._on_connected = flaky
+    first.drop()
+    for _ in range(150):
+        await asyncio.sleep(0.02)
+        await settle(hass)
+        if len(calls) >= 2 and broker.last.open:
+            break
+    assert "unexpected error" in caplog.text and len(calls) >= 2
+    assert broker.retained[f"{_base(entry)}/availability"] == "online"

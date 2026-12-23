@@ -313,6 +313,8 @@ class MqttLink:
                 if not self._logged_down:
                     _LOGGER.warning("MQTT mirror: broker %s unreachable: %s", self.settings.host, err)
                     self._logged_down = True
+            except Exception:  # noqa: BLE001 - the mirror must never stop for good
+                _LOGGER.exception("MQTT mirror: unexpected error, connecting again")
             finally:
                 self.connected = False
                 self._client = None
@@ -334,15 +336,28 @@ class MqttLink:
             self.connected = True
             if self._on_connected is not None:
                 self._on_connected()
+            # The sender and the receiver are watched together: when either one stops
+            # (a publish that is not acknowledged in time, a lost connection) the whole
+            # session ends and reconnects with a full resync. A sender that died alone
+            # would leave a connection that looks alive and publishes nothing.
             sender = asyncio.create_task(self._send(client))
+            receiver = asyncio.create_task(self._receive(client))
             try:
-                async for message in client.messages:
-                    if self._on_message is not None:
-                        payload = message.payload
-                        raw = payload if isinstance(payload, bytes) else str(payload or "").encode()
-                        self._on_message(message.topic.value, raw, bool(message.retain))
+                done, _ = await asyncio.wait({sender, receiver}, return_when=asyncio.FIRST_COMPLETED)
+                for task in done:
+                    task.result()
             finally:
-                sender.cancel()
+                for task in (sender, receiver):
+                    task.cancel()
+                await asyncio.gather(sender, receiver, return_exceptions=True)
+
+    async def _receive(self, client: aiomqtt.Client) -> None:
+        async for message in client.messages:
+            if self._on_message is not None:
+                payload = message.payload
+                raw = payload if isinstance(payload, bytes) else str(payload or "").encode()
+                self._on_message(message.topic.value, raw, bool(message.retain))
+        raise aiomqtt.MqttError("The connection to the broker was closed")  # pragma: no cover
 
     async def _send(self, client: aiomqtt.Client) -> None:
         while True:
